@@ -1,0 +1,27 @@
+{
+  "stryker-config": {
+    "reporters": [ "progress", "html", "cleartext", "json" ],
+    "thresholds": {
+      "high": 90,
+      "low": 80,
+      "break": 80
+    },
+    "mutate": [
+      "!**/Entities.cs",
+      "!**/InitialCreate.cs",
+      "!**/*Migration.cs",
+      "!**/TrackerDbContext.cs"
+    ],
+    "ignore-methods": [
+      "*ToString",
+      "*ConfigureAwait",
+      "ResetForTests",
+      "*Dispose",
+      "*DisposeAsync"
+    ],
+    "ignore-mutations": [
+      "string"
+    ],
+    "concurrency": 4
+  }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[PresenceTracker.Domain]*,[PresenceTracker.Application]*,[PresenceTracker.Infrastructure]*,[PresenceTracker.Persistence]*</Include>
+          <Exclude>[PresenceTracker]*,[PresenceTracker.NetworkMonitoring]*,[PresenceTracker.Persistence]PresenceTracker.Persistence.Migrations.*</Exclude>
+          <ExcludeByFile>**/InitialCreate.cs,**/*Migration.cs</ExcludeByFile>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

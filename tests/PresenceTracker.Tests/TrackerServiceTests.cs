@@ -221,6 +221,91 @@ public sealed class TrackerServiceTests
     }
 
     [Fact]
+    public async Task InitializeForwardsToRepository()
+    {
+        var repository = new FakeTrackerRepository();
+        var service = CreateService(repository);
+
+        await service.InitializeAsync();
+
+        Assert.Equal(1, repository.InitializeCalls);
+    }
+
+    [Theory]
+    [InlineData(BatchAction.ManualPresence)]
+    [InlineData(BatchAction.DayOff)]
+    [InlineData(BatchAction.Holiday)]
+    [InlineData(BatchAction.NonWorkingDay)]
+    [InlineData(BatchAction.RestoreDefaults)]
+    public async Task ApplyBatchForwardsNonPlanActionsWithoutFiltering(BatchAction action)
+    {
+        var repository = new FakeTrackerRepository();
+        var service = CreateService(repository);
+        var dates = new[] { new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 2) };
+
+        var result = await service.ApplyBatchAsync(dates, action);
+
+        Assert.Equal(2, result.AppliedCount);
+        Assert.Empty(result.SkippedPastPlanDates);
+        Assert.Equal(action, repository.LastBatchAction);
+        Assert.Equal(dates, repository.LastBatchDates);
+    }
+
+    [Fact]
+    public async Task ApplyBatchDoesNotCallRepositoryWhenDatesAreEmpty()
+    {
+        var repository = new FakeTrackerRepository();
+        var service = CreateService(repository);
+
+        var result = await service.ApplyBatchAsync([], BatchAction.Vacation);
+
+        Assert.Equal(0, result.AppliedCount);
+        Assert.Null(repository.LastBatchDates);
+    }
+
+    [Fact]
+    public async Task HolidayOperationsForwardToRepository()
+    {
+        var repository = new FakeTrackerRepository();
+        var service = CreateService(repository);
+        var holiday = new Holiday { Id = 5, Date = new DateOnly(2026, 12, 25), Name = "Natal" };
+        repository.Holidays.Add(holiday);
+
+        var listed = await service.GetHolidaysAsync(2026);
+        await service.SaveHolidayAsync(holiday);
+        await service.DeleteHolidayAsync(5);
+
+        Assert.Contains(listed, h => h.Id == 5);
+        Assert.Same(holiday, repository.LastSavedHoliday);
+        Assert.Equal(5, repository.LastDeletedHolidayId);
+    }
+
+    [Fact]
+    public async Task LifecycleOperationsForwardToRepository()
+    {
+        var repository = new FakeTrackerRepository();
+        var service = CreateService(repository);
+        var change = new NetworkChange(DateTimeOffset.Now, "id", "Wi-Fi", "CORP", NetworkEventType.Connected);
+
+        await service.ResetToFactoryDefaultsAsync();
+        await service.RefreshAfterRestoreAsync();
+        await service.RegisterNetworkChangeAsync(change);
+        await service.SetAttendanceStatusAsync(42, AttendanceStatus.Excluded);
+
+        Assert.Equal(1, repository.ResetToFactoryCalls);
+        Assert.Equal(1, repository.RefreshAfterRestoreCalls);
+        Assert.Equal(change, repository.LastNetworkChange);
+        Assert.Equal(42, repository.LastAttendanceStatusId);
+        Assert.Equal(AttendanceStatus.Excluded, repository.LastAttendanceStatus);
+    }
+
+    [Fact]
+    public void FormatPastPlanSkippedMessageRejectsNonPositiveSkippedCount()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => BatchApplyResult.FormatPastPlanSkippedMessage(0, 1));
+    }
+
+    [Fact]
     public async Task SynchronizeHolidaysMergesProviderResults()
     {
         var repository = new FakeTrackerRepository();

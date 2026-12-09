@@ -114,4 +114,118 @@ public sealed class PersistenceIntegrationTests
         var pastDay = month.Days.First(day => day.Outcome.Date == past);
         Assert.False(pastDay.Outcome.IsPlanned);
     }
+
+    [Theory]
+    [InlineData(BatchAction.DayOff, AbsenceType.DayOff)]
+    [InlineData(BatchAction.Holiday, AbsenceType.Holiday)]
+    [InlineData(BatchAction.NonWorkingDay, AbsenceType.NonWorkingDay)]
+    public async Task ApplyBatchCreatesClassificationsForAbsenceActions(BatchAction action, AbsenceType expected)
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var repository = harness.Repository;
+        var date = new DateOnly(2026, 6, 4);
+
+        await repository.ApplyBatchAsync([date], action);
+        harness.Db.ChangeTracker.Clear();
+
+        var classification = await harness.Db.Classifications.SingleAsync(c => c.Date == date);
+        Assert.Equal(expected, classification.Type);
+    }
+
+    [Fact]
+    public async Task ManualPresenceAddsActiveManualEventAndClearsPlan()
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var db = harness.Db;
+        var repository = harness.Repository;
+        var date = new DateOnly(2026, 6, 5);
+        db.Plans.Add(new PresencePlan { Date = date, CreatedAt = DateTimeOffset.Now });
+        await db.SaveChangesAsync();
+
+        await repository.ApplyBatchAsync([date], BatchAction.ManualPresence);
+        db.ChangeTracker.Clear();
+
+        Assert.DoesNotContain(await db.Plans.AsNoTracking().ToListAsync(), p => p.Date == date);
+        Assert.Contains(await db.AttendanceEvents.AsNoTracking().ToListAsync(),
+            e => e.Date == date && e.Source == AttendanceSource.Manual && e.Status == AttendanceStatus.Active);
+    }
+
+    [Fact]
+    public async Task RestoreDefaultsRemovesManualMarksAndReactivatesExcludedAutomatic()
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var db = harness.Db;
+        var repository = harness.Repository;
+        var date = new DateOnly(2026, 6, 6);
+        db.Classifications.Add(new DayClassification { Date = date, Type = AbsenceType.Vacation });
+        db.AttendanceEvents.Add(new AttendanceEvent { Date = date, Source = AttendanceSource.Manual, Status = AttendanceStatus.Active });
+        db.AttendanceEvents.Add(new AttendanceEvent { Date = date, Source = AttendanceSource.Automatic, Status = AttendanceStatus.Excluded });
+        await db.SaveChangesAsync();
+
+        await repository.ApplyBatchAsync([date], BatchAction.RestoreDefaults);
+        db.ChangeTracker.Clear();
+
+        Assert.Empty(await db.Classifications.Where(c => c.Date == date).ToListAsync());
+        Assert.Empty(await db.AttendanceEvents.Where(e => e.Date == date && e.Source == AttendanceSource.Manual).ToListAsync());
+        Assert.Contains(await db.AttendanceEvents.Where(e => e.Date == date).ToListAsync(),
+            e => e.Source == AttendanceSource.Automatic && e.Status == AttendanceStatus.Active);
+    }
+
+    [Fact]
+    public async Task DeleteHolidayAsyncRemovesExistingRow()
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var repository = harness.Repository;
+        var holiday = (await repository.GetHolidaysAsync(2026)).First();
+
+        await repository.DeleteHolidayAsync(holiday.Id);
+        harness.Db.ChangeTracker.Clear();
+
+        Assert.DoesNotContain(await harness.Db.Holidays.AsNoTracking().ToListAsync(), h => h.Id == holiday.Id);
+    }
+
+    [Fact]
+    public async Task ResetToFactoryDefaultsClearsTransactionalDataAndReseedsSettings()
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var db = harness.Db;
+        var repository = harness.Repository;
+        db.AttendanceEvents.Add(new AttendanceEvent { Date = new DateOnly(2026, 6, 1), Source = AttendanceSource.Manual });
+        db.Classifications.Add(new DayClassification { Date = new DateOnly(2026, 6, 2), Type = AbsenceType.DayOff });
+        await db.SaveChangesAsync();
+
+        await repository.ResetToFactoryDefaultsAsync();
+        db.ChangeTracker.Clear();
+
+        Assert.Empty(await db.AttendanceEvents.ToListAsync());
+        Assert.Empty(await db.Classifications.ToListAsync());
+        Assert.Equal(40m, (await db.Settings.SingleAsync()).TargetPercent);
+        Assert.Contains(await db.Holidays.ToListAsync(), h => h.Date.Year == DateTime.Today.Year);
+    }
+
+    [Fact]
+    public async Task SetAttendanceStatusRejectsMissingAutomaticPresence()
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var repository = harness.Repository;
+
+        var ex = await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            repository.SetAttendanceStatusAsync(999_999, AttendanceStatus.Excluded));
+        Assert.Contains("não encontrada", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SetAttendanceStatusRejectsManualPresenceChanges()
+    {
+        await using var harness = await SqliteTestHarness.CreateAsync();
+        var db = harness.Db;
+        var repository = harness.Repository;
+        var manual = new AttendanceEvent { Date = new DateOnly(2026, 6, 8), Source = AttendanceSource.Manual, Status = AttendanceStatus.Active };
+        db.AttendanceEvents.Add(manual);
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            repository.SetAttendanceStatusAsync(manual.Id, AttendanceStatus.Excluded));
+        Assert.Contains("automáticas", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

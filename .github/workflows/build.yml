@@ -27,22 +27,28 @@ jobs:
       - name: Build project
         run: dotnet build -c Release --no-restore PresenceTracker.sln
 
-      - name: Test
-        run: dotnet test -c Release --no-build PresenceTracker.sln
+      - name: Test with 100% line coverage gate
+        shell: pwsh
+        run: ./scripts/run-coverage.ps1
 
       - name: Regression - calendar multi-day selection
         run: >
-          dotnet test -c Release --no-build
+          dotnet test -c Release
           tests/PresenceTracker.Tests/PresenceTracker.Tests.csproj
           --filter "FullyQualifiedName~CalendarSelectionTests"
           --logger "console;verbosity=normal"
 
       - name: Regression - backup and restore
         run: >
-          dotnet test -c Release --no-build
+          dotnet test -c Release
           tests/PresenceTracker.Tests/PresenceTracker.Tests.csproj
           --filter "FullyQualifiedName~SqliteBackupServiceTests"
           --logger "console;verbosity=normal"
+
+      - name: Mutation testing (Stryker.NET)
+        shell: pwsh
+        run: ./scripts/run-stryker.ps1
+        timeout-minutes: 120
 
       - name: Publish for installer
         run: >

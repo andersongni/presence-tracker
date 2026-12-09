@@ -14,4 +14,9 @@
     <ProjectReference Include="..\PresenceTracker.Application\PresenceTracker.Application.csproj" />
     <ProjectReference Include="..\PresenceTracker.Persistence\PresenceTracker.Persistence.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>PresenceTracker.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

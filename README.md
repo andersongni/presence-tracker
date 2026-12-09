@@ -111,11 +111,17 @@ O `dotnet run` não recarrega automaticamente após edições. Para testar mudan
 
 Se o build avisar que `PresenceTracker.exe` está em uso, ainda há uma instância aberta (geralmente na bandeja).
 
-### 5. Testes
+### 5. Testes, cobertura 100% e mutação (Stryker)
+
+Os testes cobrem Domain, Application, Infrastructure e Persistence (UI WinForms e P/Invoke de rede ficam fora do gate). A cobertura de linhas nesses projetos deve ser **100%**; migrações EF são excluídas.
 
 ~~~powershell
 dotnet test PresenceTracker.sln
+./scripts/run-coverage.ps1      # Coverlet com Threshold=100
+./scripts/run-stryker.ps1        # Stryker.NET em cada projeto core (exige score >= 80%)
 ~~~
+
+Instale o Stryker uma vez, se necessário: `dotnet tool install -g dotnet-stryker --version 4.5.1`.
 
 ### 6. Atalhos úteis em desenvolvimento
 
@@ -123,6 +129,8 @@ dotnet test PresenceTracker.sln
 | --- | --- |
 | Só o app | `dotnet run --project src/PresenceTracker/PresenceTracker.csproj` |
 | Só testes | `dotnet test PresenceTracker.sln` |
+| Cobertura 100% | `./scripts/run-coverage.ps1` |
+| Mutação (Stryker) | `./scripts/run-stryker.ps1` |
 | Banco local | `%LOCALAPPDATA%\PresenceTracker\presence.db` |
 | Logs | `%LOCALAPPDATA%\PresenceTracker\logs` |
 | Backups | `%LOCALAPPDATA%\PresenceTracker\backups` |

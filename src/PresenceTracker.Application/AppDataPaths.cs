@@ -104,11 +104,12 @@ public static class AppDataPaths
 
         lock (Sync)
         {
-            if (loaded)
-                return;
-
-            EnsureInstallConfigLoadedUnlocked();
-            loaded = true;
+            // Reloading when another thread already finished is harmless (idempotent overrides).
+            if (!loaded)
+            {
+                EnsureInstallConfigLoadedUnlocked();
+                loaded = true;
+            }
         }
     }
 
@@ -135,9 +136,6 @@ public static class AppDataPaths
     private static Dictionary<string, string> ReadIniSection(string path, string section)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (!File.Exists(path))
-            return result;
-
         var currentSection = "";
         foreach (var rawLine in File.ReadAllLines(path))
         {
@@ -220,6 +218,16 @@ public static class AppDataPaths
             "0" or "false" or "no" or "off" => false,
             _ => defaultValue
         };
+    }
+
+    internal static void ResetForTests()
+    {
+        lock (Sync)
+        {
+            loaded = false;
+            logsOverride = null;
+            backupsOverride = null;
+        }
     }
 }
 

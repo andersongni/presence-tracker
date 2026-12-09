@@ -106,8 +106,7 @@ public sealed class SqliteBackupService(ILogger<SqliteBackupService> logger, IBa
             await using var integrity = connection.CreateCommand();
             integrity.CommandText = "PRAGMA integrity_check";
             var result = Convert.ToString(await integrity.ExecuteScalarAsync(cancellationToken));
-            if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("O arquivo selecionado está corrompido ou não é um banco SQLite válido.");
+            EnsureIntegrityOk(result);
 
             await using var tables = connection.CreateCommand();
             tables.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('Settings', 'PresenceNetworks', 'AttendanceEvents', 'NetworkEvents', 'Plans', 'Holidays', 'Classifications', 'MonthlySnapshots')";
@@ -123,6 +122,12 @@ public sealed class SqliteBackupService(ILogger<SqliteBackupService> logger, IBa
         {
             SqliteConnection.ClearAllPools();
         }
+    }
+
+    internal static void EnsureIntegrityOk(string? result)
+    {
+        if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("O arquivo selecionado está corrompido ou não é um banco SQLite válido.");
     }
 
     private static Task CopyDatabaseAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken) =>

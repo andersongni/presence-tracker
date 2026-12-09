@@ -94,6 +94,14 @@ public sealed class CalendarSelectionTests
     }
 
     [Fact]
+    public void NullSelectedDatesThrowsArgumentNullException()
+    {
+        DateOnly? anchor = null;
+        Assert.Throws<ArgumentNullException>(() =>
+            CalendarSelection.Apply(null!, ref anchor, D(1), control: false, shift: false));
+    }
+
+    [Fact]
     public void ControlClickOnEmptySelectionSelectsSingleDay()
     {
         var selected = new HashSet<DateOnly>();

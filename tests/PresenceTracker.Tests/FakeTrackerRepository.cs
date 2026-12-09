@@ -27,8 +27,20 @@ internal sealed class FakeTrackerRepository : ITrackerRepository
     public BatchAction? LastBatchAction { get; private set; }
     public TrackerSettings? LastUpdatedSettings { get; private set; }
     public IReadOnlyCollection<PresenceNetwork>? LastUpdatedNetworks { get; private set; }
+    public int InitializeCalls { get; private set; }
+    public Holiday? LastSavedHoliday { get; private set; }
+    public int? LastDeletedHolidayId { get; private set; }
+    public long? LastAttendanceStatusId { get; private set; }
+    public AttendanceStatus? LastAttendanceStatus { get; private set; }
+    public int ResetToFactoryCalls { get; private set; }
+    public int RefreshAfterRestoreCalls { get; private set; }
+    public NetworkChange? LastNetworkChange { get; private set; }
 
-    public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        InitializeCalls++;
+        return Task.CompletedTask;
+    }
 
     public Task<TrackerMonthData> LoadMonthAsync(int year, int month, CancellationToken cancellationToken = default)
     {
@@ -49,7 +61,12 @@ internal sealed class FakeTrackerRepository : ITrackerRepository
     }
 
     public Task SetAttendanceStatusAsync(long attendanceId, AttendanceStatus status,
-        CancellationToken cancellationToken = default) => Task.CompletedTask;
+        CancellationToken cancellationToken = default)
+    {
+        LastAttendanceStatusId = attendanceId;
+        LastAttendanceStatus = status;
+        return Task.CompletedTask;
+    }
 
     public Task<TrackerSettings> UpdateSettingsAsync(TrackerSettings settings,
         IReadOnlyCollection<PresenceNetwork> networks, CancellationToken cancellationToken = default,
@@ -63,12 +80,23 @@ internal sealed class FakeTrackerRepository : ITrackerRepository
         return Task.FromResult(settings);
     }
 
-    public Task RefreshAfterRestoreAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task RefreshAfterRestoreAsync(CancellationToken cancellationToken = default)
+    {
+        RefreshAfterRestoreCalls++;
+        return Task.CompletedTask;
+    }
 
-    public Task ResetToFactoryDefaultsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task ResetToFactoryDefaultsAsync(CancellationToken cancellationToken = default)
+    {
+        ResetToFactoryCalls++;
+        return Task.CompletedTask;
+    }
 
-    public Task RegisterNetworkChangeAsync(NetworkChange change, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task RegisterNetworkChangeAsync(NetworkChange change, CancellationToken cancellationToken = default)
+    {
+        LastNetworkChange = change;
+        return Task.CompletedTask;
+    }
 
     public Task ClearPlansBeforeAsync(DateOnly today, CancellationToken cancellationToken = default)
     {
@@ -83,6 +111,7 @@ internal sealed class FakeTrackerRepository : ITrackerRepository
 
     public Task SaveHolidayAsync(Holiday holiday, CancellationToken cancellationToken = default)
     {
+        LastSavedHoliday = holiday;
         Holidays.RemoveAll(h => h.Id == holiday.Id && holiday.Id != 0);
         Holidays.Add(holiday);
         return Task.CompletedTask;
@@ -90,6 +119,7 @@ internal sealed class FakeTrackerRepository : ITrackerRepository
 
     public Task DeleteHolidayAsync(int holidayId, CancellationToken cancellationToken = default)
     {
+        LastDeletedHolidayId = holidayId;
         Holidays.RemoveAll(h => h.Id == holidayId);
         return Task.CompletedTask;
     }
